@@ -1,4 +1,5 @@
-"""Build a combined English-only US playlist (Pluto TV, Samsung TV Plus, Plex, Roku)
+"""Build a combined US playlist (Pluto TV, Samsung TV Plus, Plex, Roku)
+preserving Spanish-language channels in their own "En Español" group,
 and one merged TV guide that covers every channel in it.
 
 Runs every 2 hours on GitHub Actions.
@@ -35,6 +36,7 @@ EPG_URL = f"https://raw.githubusercontent.com/{repo}/main/epg.xml.gz"
 FAVORITES_FILE = "favorites.txt"
 NUMBERS_FILE = "channel_numbers.json"
 FAVORITES_GROUP = "★ Favorites"
+SPANISH_GROUP = "En Español"
 BLOCK = 400        # each group gets its own range of 400 numbers (e.g. 100-499)
 FIRST_BLOCK = 100  # 1-99 are kept for Favorites
 
@@ -184,7 +186,8 @@ def when(s):
 
 
 def is_spanish(n, group):
-    return False
+    return group in SPANISH_GROUPS or bool(SPANISH.search(n) or SPANISH_LETTERS.search(n))
+
 
 def guess_group(n):
     for group, pattern in GUESS:
@@ -283,20 +286,23 @@ def load_favorites():
             number += 1
     return out
 
+
 def main():
     seen, keep, stats = set(), [], collections.Counter()
     for source, playlist, _ in SOURCES:
         items = parse_m3u(fetch(M3U.format(playlist)).decode("utf-8", "ignore"))
         for line, rest in items:
             n, g = name(line), attr(line, "group-title")
-            if is_spanish(n, g):
-                stats[f"{source} spanish removed"] += 1
-                continue
-            if norm(n) in seen:
+            es = is_spanish(n, g)
+            dedup_key = (norm(n), es)
+            if dedup_key in seen:
                 stats[f"{source} duplicates removed"] += 1
                 continue
-            seen.add(norm(n))
-            if source == "plex":
+            seen.add(dedup_key)
+            if es:
+                g2 = SPANISH_GROUP
+                stats[f"{source} spanish kept"] += 1
+            elif source == "plex":
                 g2 = guess_group(n)
             else:
                 g2 = GROUP_MAP.get(g, g) if source != "pluto" else g
