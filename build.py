@@ -184,8 +184,7 @@ def when(s):
 
 
 def is_spanish(n, group):
-    return group in SPANISH_GROUPS or bool(SPANISH.search(n) or SPANISH_LETTERS.search(n))
-
+    return False
 
 def guess_group(n):
     for group, pattern in GUESS:
